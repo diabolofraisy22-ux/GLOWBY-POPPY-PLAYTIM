@@ -1,0 +1,170 @@
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SH110X.h>
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define LED_PIN 7   // ← LED ajoutée
+
+Adafruit_SH1106G display = Adafruit_SH1106G(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+
+enum AnimationState {
+  NORMAL,
+  SIMPLE,
+  SURPRISE,
+  ALERT
+};
+
+AnimationState currentState = NORMAL;
+
+bool blinkState = false;
+unsigned long lastBlink = 0;
+unsigned long blinkInterval = 3000;
+
+unsigned long lastStateChange = 0;
+unsigned long stateDuration = 6000;
+
+void setup() {
+  display.begin(0x3C, true);
+  display.clearDisplay();
+  display.display();
+  randomSeed(analogRead(0));
+
+  pinMode(LED_PIN, OUTPUT);      // ← LED ajoutée
+  digitalWrite(LED_PIN, LOW);    // ← LED ajoutée
+}
+
+void loop() {
+  handleBlink();
+  handleStateChange();
+  handleLED();   // ← LED ajoutée
+  drawFace();
+}
+
+// ---------------- CLIGNEMENT ----------------
+
+void handleBlink() {
+  if (millis() - lastBlink > blinkInterval) {
+    blinkState = !blinkState;
+    lastBlink = millis();
+
+    if (blinkState) {
+      blinkInterval = 120;
+    } else {
+      blinkInterval = random(2000, 4000);
+    }
+  }
+}
+
+// ---------------- CHANGEMENT D'ÉTAT ----------------
+
+void handleStateChange() {
+  if (millis() - lastStateChange > stateDuration) {
+    currentState = (AnimationState)random(0, 4);
+    lastStateChange = millis();
+  }
+}
+
+// ---------------- LED ----------------
+
+void handleLED() {
+  if (currentState == ALERT) {
+    digitalWrite(LED_PIN, HIGH);
+  } else {
+    digitalWrite(LED_PIN, LOW);
+  }
+}
+
+// ---------------- DESSIN PRINCIPAL ----------------
+
+void drawFace() {
+  display.clearDisplay();
+
+  switch (currentState) {
+
+    case NORMAL:
+      drawSun();
+      drawEyes();
+      drawMouthNormal();
+      break;
+
+    case SIMPLE:
+      drawCircleFace();
+      drawEyes();
+      drawMouthNormal();
+      break;
+
+    case SURPRISE:
+      drawCircleFace();
+      drawEyes();
+      drawMouthRound();
+      break;
+
+    case ALERT:
+      drawCircleFace();
+      drawExclamation();
+      break;
+  }
+
+  display.display();
+}
+
+// ---------------- DESSINS ----------------
+
+void drawSun() {
+  int cx = 64;
+  int cy = 32;
+  int radius = 20;
+
+  display.drawCircle(cx, cy, radius, SH110X_WHITE);
+
+  for (int i = 0; i < 12; i++) {
+    float angle = i * 30 * PI / 180;
+    int x1 = cx + cos(angle) * radius;
+    int y1 = cy + sin(angle) * radius;
+    int x2 = cx + cos(angle) * (radius + 8);
+    int y2 = cy + sin(angle) * (radius + 8);
+    display.drawLine(x1, y1, x2, y2, SH110X_WHITE);
+  }
+}
+
+void drawCircleFace() {
+  display.drawCircle(64, 32, 20, SH110X_WHITE);
+}
+
+// YEUX VERTICAUX
+void drawEyes() {
+
+  if (!blinkState) {
+    display.fillRoundRect(54, 22, 6, 14, 3, SH110X_WHITE);²
+    display.fillRoundRect(68, 22, 6, 14, 3, SH110X_WHITE);
+  }
+  else {
+    display.drawLine(54, 29, 60, 29, SH110X_WHITE);
+    display.drawLine(68, 29, 74, 29, SH110X_WHITE);
+  }
+}
+
+// SOURIRE
+void drawMouthNormal() {
+
+  int x = 64;
+  int y = 42;
+
+  display.drawLine(x - 8, y, x + 8, y, SH110X_WHITE);
+  display.drawLine(x - 8, y, x - 10, y - 2, SH110X_WHITE);
+  display.drawLine(x + 8, y, x + 10, y - 2, SH110X_WHITE);
+}
+
+// BOUCHE RONDE
+void drawMouthRound() {
+  display.drawCircle(64, 42, 4, SH110X_WHITE);
+}
+
+// POINT D'EXCLAMATION
+void drawExclamation() {
+  display.setTextSize(3);
+  display.setTextColor(SH110X_WHITE);
+  display.setCursor(56, 18);
+  display.print("!");
+}
